@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en" xml:lang="en">
+
+<head>
+    <title>HTML Frame</title>
+    <div id="feedback"></div>
+    <script>
+        const elt = document.getElementById('feedback');
+        if (window.crashReporter) {
+            elt.innerText = 'preload detected';
+        }
+        else {
+            elt.innerText = 'no preload';
+        }
+        let d = new Date();
+        console.log("frame loaded at ", d.getTime())
+    </script>
+</head>
