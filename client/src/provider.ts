@@ -2,13 +2,18 @@ import type OpenFin from "@openfin/core";
 import { Dock, Home, Storefront, type App } from "@openfin/workspace";
 import {
 	BrowserSnapshotWindow,
+	BrowserWindowModule,
 	CustomActionCallerType,
+	getCurrentSync,
 	GlobalContextMenuItemTemplate,
 	GlobalContextMenuOptionType,
 	OpenGlobalContextMenuPayload,
 	init,
 	PageLayout,
+	type BrowserCreateWindowRequest,
 	type CustomActionPayload,
+	type Page,
+	type PageLayoutDetails,
 	type WorkspacePlatformProvider
 } from "@openfin/workspace-platform";
 import * as Notifications from "@openfin/workspace/notifications";
@@ -88,7 +93,75 @@ async function initializeWorkspacePlatform(
 					await launchApp(e.customData as App);
 				}
 			},
-			"performance-window-test": async (payload: CustomActionPayload): Promise<void> => {
+			"close-test-windows": async (payload: CustomActionPayload): Promise<void> => {
+				const platform = getCurrentSync();
+				platform.Browser.getAllWindows()
+					.then((browserWindows) => {
+						browserWindows.forEach((browserWindow) => {
+							if (browserWindow.openfinWindow.identity.name.indexOf("test") == 0) {
+								browserWindow.openfinWindow.close()
+							}
+						})
+					})
+			},
+			"performance-browser-test": async (payload: CustomActionPayload): Promise<void> => {
+
+				if (payload.callerType == CustomActionCallerType.GlobalContextMenu) {
+					for (let i = 0; i < payload.customData.numberWindows; ++i) {
+
+						const pagelayout: PageLayout = {
+							content: [
+								{
+									type: "stack",
+									content: [
+										{
+											type: "component",
+											componentName: "view",
+											componentState: {
+												uuid: fin.me.identity.uuid,
+												name: randomUUID(),
+												url: payload.customData.windowUrl
+											} as Partial<OpenFin.ViewOptions>
+										}
+									]
+								}
+
+							]
+						}
+
+						const page: Page = {
+							pageId: randomUUID(),
+							title: "window " + i,
+							layout: {
+								...pagelayout,
+								layoutDetails: { layoutId: `layout-${randomUUID()}` } as unknown as PageLayoutDetails
+							}
+						}
+
+						// await createPageWithLayout(
+						// 	"Untitled Page",
+						// 	createDefaultPageLayout(),
+						// 	hasUnsavedChanges
+						// );
+						const pages: Page[] = [page];
+
+						const options: BrowserCreateWindowRequest = {
+							name: "test" + randomUUID(),
+							defaultTop: 40 * i,
+							defaultLeft: 40 * i,
+							workspacePlatform: { pages }
+						};
+
+						const platform = getCurrentSync();
+						platform.Browser.createWindow(options);
+
+
+						// const options = await getWindowOptions(i, payload.customData.windowUrl, payload.customData.hasPreload);
+						// windowsOptions.push(options);
+					}
+				}
+			},
+			"performance-snapshot-test": async (payload: CustomActionPayload): Promise<void> => {
 
 				if (payload.callerType == CustomActionCallerType.GlobalContextMenu) {
 					const windowsOptions: BrowserSnapshotWindow[] = [];
@@ -147,9 +220,9 @@ async function initializeWorkspacePlatform(
 							layout
 						};
 						const options: BrowserSnapshotWindow = {
-							name: 'perf-browser-' + randomUUID(),
-							//defaultLeft: index * 60,
-							//defaultTop: index * 40,
+							name: 'test' + randomUUID(),
+							defaultLeft: index * 60,
+							defaultTop: index * 40,
 							workspacePlatform: {
 								pages: [page],
 								title: `My Browser Title ${index}`,
@@ -256,337 +329,625 @@ function overrideCallback(
 			const template = req.template;
 
 
-			const twentyWindowIframeExampleTest: GlobalContextMenuItemTemplate = {
-				label: "Windows with 50 example.com Iframes",
+			const testMenu: GlobalContextMenuItemTemplate = {
+				label: "Tests",
 				submenu: [
 					{
-						label: "1",
-						type: "normal",
-						data: {
-							type: GlobalContextMenuOptionType.Custom,
-							action: {
-								id: "performance-window-test",
-								customData: { numberWindows: 1, windowUrl: "http://localhost:8080/platform/50-example-iframes.html", hasPreload: false }
+						label: "applySnapshot",
+						submenu: [
+							{
+								label: "Blank Windows",
+								submenu: [
+									{
+										label: "1",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-snapshot-test",
+												customData: { numberWindows: 1, windowUrl: "about:blank", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "5",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-snapshot-test",
+												customData: { numberWindows: 5, windowUrl: "about:blank", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "10",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-snapshot-test",
+												customData: { numberWindows: 10, windowUrl: "about:blank", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "20",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-snapshot-test",
+												customData: { numberWindows: 20, windowUrl: "about:blank", hasPreload: false }
+											}
+										}
+									}
+								]
+							},
+							{
+								label: "Local Content Window tests",
+								submenu: [
+									{
+										label: "1",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-snapshot-test",
+												customData: { numberWindows: 1, windowUrl: "http://localhost:8080/platform/content.html", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "5",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-snapshot-test",
+												customData: { numberWindows: 5, windowUrl: "http://localhost:8080/platform/content.html", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "10",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-snapshot-test",
+												customData: { numberWindows: 10, windowUrl: "http://localhost:8080/platform/content.html", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "20",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-snapshot-test",
+												customData: { numberWindows: 20, windowUrl: "http://localhost:8080/platform/content.html", hasPreload: false }
+											}
+										}
+									}
+								]
+							},
+							{
+								label: "example.com Windows",
+								submenu: [
+									{
+										label: "1",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-snapshot-test",
+												customData: { numberWindows: 1, windowUrl: "https://www.example.com", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "5",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-snapshot-test",
+												customData: { numberWindows: 5, windowUrl: "https://www.example.com", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "10",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-snapshot-test",
+												customData: { numberWindows: 10, windowUrl: "https://www.example.com", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "20",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-snapshot-test",
+												customData: { numberWindows: 20, windowUrl: "https://www.example.com", hasPreload: false }
+											}
+										}
+									},
+								]
+							},
+							{
+								label: "Windows with 50 blank Iframes",
+								submenu: [
+									{
+										label: "1",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-snapshot-test",
+												customData: { numberWindows: 1, windowUrl: "http://localhost:8080/platform/50-blank-iframes.html", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "5",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-snapshot-test",
+												customData: { numberWindows: 5, windowUrl: "http://localhost:8080/platform/50-blank-iframes.html", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "10",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-snapshot-test",
+												customData: { numberWindows: 10, windowUrl: "http://localhost:8080/platform/50-blank-iframes.html", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "20",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-snapshot-test",
+												customData: { numberWindows: 20, windowUrl: "http://localhost:8080/platform/50-blank-iframes.html", hasPreload: false }
+											}
+										}
+									},
+								]
+							},
+							{
+								label: "Windows with 50 local content Iframes",
+								submenu: [
+									{
+										label: "1",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-snapshot-test",
+												customData: { numberWindows: 1, windowUrl: "http://localhost:8080/platform/50-local-content-iframes.html", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "5",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-snapshot-test",
+												customData: { numberWindows: 5, windowUrl: "http://localhost:8080/platform/50-local-content-iframes.html", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "10",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-snapshot-test",
+												customData: { numberWindows: 10, windowUrl: "http://localhost:8080/platform/50-local-content-iframes.html", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "20",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-snapshot-test",
+												customData: { numberWindows: 20, windowUrl: "http://localhost:8080/platform/50-local-content-iframes.html", hasPreload: false }
+											}
+										}
+									},
+								]
+							},
+							{
+								label: "Windows with 50 example.com Iframes",
+								submenu: [
+									{
+										label: "1",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-snapshot-test",
+												customData: { numberWindows: 1, windowUrl: "http://localhost:8080/platform/50-example-iframes.html", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "5",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-snapshot-test",
+												customData: { numberWindows: 5, windowUrl: "http://localhost:8080/platform/50-example-iframes.html", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "10",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-snapshot-test",
+												customData: { numberWindows: 10, windowUrl: "http://localhost:8080/platform/50-example-iframes.html", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "20",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-snapshot-test",
+												customData: { numberWindows: 20, windowUrl: "http://localhost:8080/platform/50-example-iframes.html", hasPreload: false }
+											}
+										}
+									}
+								]
 							}
-						}
+						]
+
 					},
 					{
-						label: "5",
-						type: "normal",
-						data: {
-							type: GlobalContextMenuOptionType.Custom,
-							action: {
-								id: "performance-window-test",
-								customData: { numberWindows: 5, windowUrl: "http://localhost:8080/platform/50-example-iframes.html", hasPreload: false }
+						label: "createWindow",
+						submenu: [
+							{
+								label: "Blank Windows",
+								submenu: [
+									{
+										label: "1",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-browser-test",
+												customData: { numberWindows: 1, windowUrl: "about:blank", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "5",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-browser-test",
+												customData: { numberWindows: 5, windowUrl: "about:blank", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "10",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-browser-test",
+												customData: { numberWindows: 10, windowUrl: "about:blank", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "20",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-browser-test",
+												customData: { numberWindows: 20, windowUrl: "about:blank", hasPreload: false }
+											}
+										}
+									}
+								]
+							},
+							{
+								label: "Local Content Window tests",
+								submenu: [
+									{
+										label: "1",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-browser-test",
+												customData: { numberWindows: 1, windowUrl: "http://localhost:8080/platform/content.html", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "5",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-browser-test",
+												customData: { numberWindows: 5, windowUrl: "http://localhost:8080/platform/content.html", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "10",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-browser-test",
+												customData: { numberWindows: 10, windowUrl: "http://localhost:8080/platform/content.html", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "20",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-browser-test",
+												customData: { numberWindows: 20, windowUrl: "http://localhost:8080/platform/content.html", hasPreload: false }
+											}
+										}
+									}
+								]
+							},
+							{
+								label: "example.com Windows",
+								submenu: [
+									{
+										label: "1",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-browser-test",
+												customData: { numberWindows: 1, windowUrl: "https://www.example.com", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "5",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-browser-test",
+												customData: { numberWindows: 5, windowUrl: "https://www.example.com", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "10",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-browser-test",
+												customData: { numberWindows: 10, windowUrl: "https://www.example.com", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "20",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-browser-test",
+												customData: { numberWindows: 20, windowUrl: "https://www.example.com", hasPreload: false }
+											}
+										}
+									},
+								]
+							},
+							{
+								label: "Windows with 50 blank Iframes",
+								submenu: [
+									{
+										label: "1",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-browser-test",
+												customData: { numberWindows: 1, windowUrl: "http://localhost:8080/platform/50-blank-iframes.html", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "5",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-browser-test",
+												customData: { numberWindows: 5, windowUrl: "http://localhost:8080/platform/50-blank-iframes.html", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "10",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-browser-test",
+												customData: { numberWindows: 10, windowUrl: "http://localhost:8080/platform/50-blank-iframes.html", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "20",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-browser-test",
+												customData: { numberWindows: 20, windowUrl: "http://localhost:8080/platform/50-blank-iframes.html", hasPreload: false }
+											}
+										}
+									},
+								]
+							},
+							{
+								label: "Windows with 50 local content Iframes",
+								submenu: [
+									{
+										label: "1",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-browser-test",
+												customData: { numberWindows: 1, windowUrl: "http://localhost:8080/platform/50-local-content-iframes.html", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "5",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-browser-test",
+												customData: { numberWindows: 5, windowUrl: "http://localhost:8080/platform/50-local-content-iframes.html", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "10",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-browser-test",
+												customData: { numberWindows: 10, windowUrl: "http://localhost:8080/platform/50-local-content-iframes.html", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "20",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-browser-test",
+												customData: { numberWindows: 20, windowUrl: "http://localhost:8080/platform/50-local-content-iframes.html", hasPreload: false }
+											}
+										}
+									},
+								]
+							},
+							{
+								label: "Windows with 50 example.com Iframes",
+								submenu: [
+									{
+										label: "1",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-browser-test",
+												customData: { numberWindows: 1, windowUrl: "http://localhost:8080/platform/50-example-iframes.html", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "5",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-browser-test",
+												customData: { numberWindows: 5, windowUrl: "http://localhost:8080/platform/50-example-iframes.html", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "10",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-browser-test",
+												customData: { numberWindows: 10, windowUrl: "http://localhost:8080/platform/50-example-iframes.html", hasPreload: false }
+											}
+										}
+									},
+									{
+										label: "20",
+										type: "normal",
+										data: {
+											type: GlobalContextMenuOptionType.Custom,
+											action: {
+												id: "performance-browser-test",
+												customData: { numberWindows: 20, windowUrl: "http://localhost:8080/platform/50-example-iframes.html", hasPreload: false }
+											}
+										}
+									}
+								]
 							}
-						}
-					},
-					{
-						label: "10",
-						type: "normal",
-						data: {
-							type: GlobalContextMenuOptionType.Custom,
-							action: {
-								id: "performance-window-test",
-								customData: { numberWindows: 10, windowUrl: "http://localhost:8080/platform/50-example-iframes.html", hasPreload: false }
-							}
-						}
-					},
-					{
-						label: "20",
-						type: "normal",
-						data: {
-							type: GlobalContextMenuOptionType.Custom,
-							action: {
-								id: "performance-window-test",
-								customData: { numberWindows: 20, windowUrl: "http://localhost:8080/platform/50-example-iframes.html", hasPreload: false }
-							}
-						}
-					},
-				]
-
-			};
-			template.unshift(twentyWindowIframeExampleTest);
-
-
-
-
-			const twentyWindowIframeFinContentTest: GlobalContextMenuItemTemplate = {
-				label: "Windows with 50 local content Iframes",
-				submenu: [
-					{
-						label: "1",
-						type: "normal",
-						data: {
-							type: GlobalContextMenuOptionType.Custom,
-							action: {
-								id: "performance-window-test",
-								customData: { numberWindows: 1, windowUrl: "http://localhost:8080/platform/50-local-content-iframes.html", hasPreload: false }
-							}
-						}
-					},
-					{
-						label: "5",
-						type: "normal",
-						data: {
-							type: GlobalContextMenuOptionType.Custom,
-							action: {
-								id: "performance-window-test",
-								customData: { numberWindows: 5, windowUrl: "http://localhost:8080/platform/50-local-content-iframes.html", hasPreload: false }
-							}
-						}
-					},
-					{
-						label: "10",
-						type: "normal",
-						data: {
-							type: GlobalContextMenuOptionType.Custom,
-							action: {
-								id: "performance-window-test",
-								customData: { numberWindows: 10, windowUrl: "http://localhost:8080/platform/50-local-content-iframes.html", hasPreload: false }
-							}
-						}
-					},
-					{
-						label: "20",
-						type: "normal",
-						data: {
-							type: GlobalContextMenuOptionType.Custom,
-							action: {
-								id: "performance-window-test",
-								customData: { numberWindows: 20, windowUrl: "http://localhost:8080/platform/50-local-content-iframes.html", hasPreload: false }
-							}
-						}
-					},
-				]
-
-			};
-			template.unshift(twentyWindowIframeFinContentTest);
-
-
-
-
-
-			const WindowBlankIframesTest: GlobalContextMenuItemTemplate = {
-				label: "Windows with 50 blank Iframes",
-				submenu: [
-					{
-						label: "1",
-						type: "normal",
-						data: {
-							type: GlobalContextMenuOptionType.Custom,
-							action: {
-								id: "performance-window-test",
-								customData: { numberWindows: 1, windowUrl: "http://localhost:8080/platform/50-blank-iframes.html", hasPreload: false }
-							}
-						}
-					},
-					{
-						label: "5",
-						type: "normal",
-						data: {
-							type: GlobalContextMenuOptionType.Custom,
-							action: {
-								id: "performance-window-test",
-								customData: { numberWindows: 5, windowUrl: "http://localhost:8080/platform/50-blank-iframes.html", hasPreload: false }
-							}
-						}
-					},
-					{
-						label: "10",
-						type: "normal",
-						data: {
-							type: GlobalContextMenuOptionType.Custom,
-							action: {
-								id: "performance-window-test",
-								customData: { numberWindows: 10, windowUrl: "http://localhost:8080/platform/50-blank-iframes.html", hasPreload: false }
-							}
-						}
-					},
-					{
-						label: "20",
-						type: "normal",
-						data: {
-							type: GlobalContextMenuOptionType.Custom,
-							action: {
-								id: "performance-window-test",
-								customData: { numberWindows: 20, windowUrl: "http://localhost:8080/platform/50-blank-iframes.html", hasPreload: false }
-							}
-						}
-					},
-				]
-
-			};
-			template.unshift(WindowBlankIframesTest);
-
-
-
-
-			const ExampleComWindowTest: GlobalContextMenuItemTemplate = {
-				label: "example.com Windows",
-				submenu: [
-					{
-						label: "1",
-						type: "normal",
-						data: {
-							type: GlobalContextMenuOptionType.Custom,
-							action: {
-								id: "performance-window-test",
-								customData: { numberWindows: 1, windowUrl: "https://www.example.com", hasPreload: false }
-							}
-						}
-					},
-					{
-						label: "5",
-						type: "normal",
-						data: {
-							type: GlobalContextMenuOptionType.Custom,
-							action: {
-								id: "performance-window-test",
-								customData: { numberWindows: 5, windowUrl: "https://www.example.com", hasPreload: false }
-							}
-						}
-					},
-					{
-						label: "10",
-						type: "normal",
-						data: {
-							type: GlobalContextMenuOptionType.Custom,
-							action: {
-								id: "performance-window-test",
-								customData: { numberWindows: 10, windowUrl: "https://www.example.com", hasPreload: false }
-							}
-						}
-					},
-					{
-						label: "20",
-						type: "normal",
-						data: {
-							type: GlobalContextMenuOptionType.Custom,
-							action: {
-								id: "performance-window-test",
-								customData: { numberWindows: 20, windowUrl: "https://www.example.com", hasPreload: false }
-							}
-						}
-					},
-				]
-
-			};
-			template.unshift(ExampleComWindowTest);
-
-
-
-
-
-			const LocalContentWindowTest: GlobalContextMenuItemTemplate = {
-				label: "Local Content Window tests",
-				submenu: [
-					{
-						label: "1",
-						type: "normal",
-						data: {
-							type: GlobalContextMenuOptionType.Custom,
-							action: {
-								id: "performance-window-test",
-								customData: { numberWindows: 1, windowUrl: "http://localhost:8080/platform/content.html", hasPreload: false }
-							}
-						}
-					},
-					{
-						label: "5",
-						type: "normal",
-						data: {
-							type: GlobalContextMenuOptionType.Custom,
-							action: {
-								id: "performance-window-test",
-								customData: { numberWindows: 5, windowUrl: "http://localhost:8080/platform/content.html", hasPreload: false }
-							}
-						}
-					},
-					{
-						label: "10",
-						type: "normal",
-						data: {
-							type: GlobalContextMenuOptionType.Custom,
-							action: {
-								id: "performance-window-test",
-								customData: { numberWindows: 10, windowUrl: "http://localhost:8080/platform/content.html", hasPreload: false }
-							}
-						}
-					},
-					{
-						label: "20",
-						type: "normal",
-						data: {
-							type: GlobalContextMenuOptionType.Custom,
-							action: {
-								id: "performance-window-test",
-								customData: { numberWindows: 20, windowUrl: "http://localhost:8080/platform/content.html", hasPreload: false }
-							}
-						}
-					},
-				]
-
-			};
-			template.unshift(LocalContentWindowTest);
-
-
-
-
-
-
-			const BlankWindowTest: GlobalContextMenuItemTemplate = {
-				label: "Blank Windows",
-				submenu: [
-					{
-						label: "1",
-						type: "normal",
-						data: {
-							type: GlobalContextMenuOptionType.Custom,
-							action: {
-								id: "performance-window-test",
-								customData: { numberWindows: 1, windowUrl: "about:blank", hasPreload: false }
-							}
-						}
-					},
-					{
-						label: "5",
-						type: "normal",
-						data: {
-							type: GlobalContextMenuOptionType.Custom,
-							action: {
-								id: "performance-window-test",
-								customData: { numberWindows: 5, windowUrl: "about:blank", hasPreload: false }
-							}
-						}
-					},
-					{
-						label: "10",
-						type: "normal",
-						data: {
-							type: GlobalContextMenuOptionType.Custom,
-							action: {
-								id: "performance-window-test",
-								customData: { numberWindows: 10, windowUrl: "about:blank", hasPreload: false }
-							}
-						}
-					},
-					{
-						label: "20",
-						type: "normal",
-						data: {
-							type: GlobalContextMenuOptionType.Custom,
-							action: {
-								id: "performance-window-test",
-								customData: { numberWindows: 20, windowUrl: "about:blank", hasPreload: false }
-							}
-						}
+						]
 					}
 				]
-			};
-			template.unshift(BlankWindowTest);
+
+			}
+			template.unshift(testMenu);
 
 
+			const testWindowClose: GlobalContextMenuItemTemplate = {
+				label: "Close Test Windows",
+				type: "normal",
+				data: {
+					type: GlobalContextMenuOptionType.Custom,
+					action: {
+						id: "close-test-windows"
+					}
+				}
+			}
+			template.unshift(testWindowClose);
 
 
 
