@@ -11,6 +11,7 @@
 		"autoShow": false,
 		"providerUrl": "http://localhost:8080/platform/provider.html",
 		"preventQuitOnLastWindowClosed": true,
+		"viewProcessAffinityStrategy": "same",
 		"interopBrokerConfiguration": {
 			"contextGroups": [
 				{
