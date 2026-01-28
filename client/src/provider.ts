@@ -24,6 +24,9 @@ import { register as registerNotifications } from "./notifications";
 import type { CustomSettings, PlatformSettings } from "./shapes";
 import { register as registerStore } from "./store";
 
+let closeStartTime = new Date().getTime();
+const closeStartTimes = new Map();
+
 window.addEventListener("DOMContentLoaded", async () => {
 	// Load the settings from the manifest
 	const settings = await getManifestCustomSettings();
@@ -37,6 +40,16 @@ window.addEventListener("DOMContentLoaded", async () => {
 	// The DOM is ready so initialize the platform
 	// Provide default icons and default theme for the browser windows
 	await initializeWorkspacePlatform(settings.platformSettings, settings.customSettings ?? {});
+
+	//platform.addListener("view-created", (ev) => {
+	//	console.log("event view-created: ", JSON.stringify(ev))
+	//});
+
+	platform.addListener("window-closed", (ev) => {
+		let closeTime = new Date().getTime();
+		console.log(ev.name, "time taken: ", (closeTime - closeStartTimes.get(ev.name))/1000 , ", closed = ", (closeTime - closeStartTime) / 1000)
+		//console.log("event window-closed: ", JSON.stringify(ev))
+	})
 });
 
 /**
@@ -94,17 +107,24 @@ async function initializeWorkspacePlatform(
 				}
 			},
 			"close-test-windows": async (payload: CustomActionPayload): Promise<void> => {
+				
+				closeStartTime = new Date().getTime();
+
 				const platform = getCurrentSync();
 				platform.Browser.getAllWindows()
 					.then((browserWindows) => {
 						browserWindows.forEach((browserWindow) => {
-							if (browserWindow.openfinWindow.identity.name.indexOf("test") == 0) {
+							if (browserWindow.openfinWindow.identity.name.indexOf("window") == 0) {
+								closeStartTimes.set(browserWindow.openfinWindow.identity.name, new Date().getTime() );
 								browserWindow.openfinWindow.close()
 							}
 						})
 					})
 			},
 			"performance-browser-test": async (payload: CustomActionPayload): Promise<void> => {
+
+				const testStartTime = new Date().getTime();
+				const launchTimes = new Map();
 
 				if (payload.callerType == CustomActionCallerType.GlobalContextMenu) {
 					for (let i = 0; i < payload.customData.numberWindows; ++i) {
@@ -119,7 +139,7 @@ async function initializeWorkspacePlatform(
 											componentName: "view",
 											componentState: {
 												uuid: fin.me.identity.uuid,
-												name: randomUUID(),
+												name: "view"+i,
 												url: payload.customData.windowUrl
 											} as Partial<OpenFin.ViewOptions>
 										}
@@ -138,26 +158,25 @@ async function initializeWorkspacePlatform(
 							}
 						}
 
-						// await createPageWithLayout(
-						// 	"Untitled Page",
-						// 	createDefaultPageLayout(),
-						// 	hasUnsavedChanges
-						// );
 						const pages: Page[] = [page];
 
 						const options: BrowserCreateWindowRequest = {
-							name: "test" + randomUUID(),
+							name: "window" + i,
 							defaultTop: 40 * i,
 							defaultLeft: 40 * i,
 							workspacePlatform: { pages }
 						};
 
 						const platform = getCurrentSync();
-						platform.Browser.createWindow(options);
 
+						launchTimes.set("window"+i, new Date().getTime() );
 
-						// const options = await getWindowOptions(i, payload.customData.windowUrl, payload.customData.hasPreload);
-						// windowsOptions.push(options);
+						platform.Browser.createWindow(options)
+							.then((browser) => {
+								let creationTime = new Date().getTime();
+								console.log(browser.identity.name, "time taken: ", (creationTime - launchTimes.get(browser.identity.name))/1000 , ", created = ", (creationTime - testStartTime) / 1000)
+							})
+
 					}
 				}
 			},
@@ -195,7 +214,7 @@ async function initializeWorkspacePlatform(
 							type: 'component',
 							componentName: 'view',
 							componentState: {
-								name: 'perf-view-' + randomUUID(),
+								name: 'view' + index,
 								url: url,
 								api: {
 									fin: "global",
@@ -220,7 +239,7 @@ async function initializeWorkspacePlatform(
 							layout
 						};
 						const options: BrowserSnapshotWindow = {
-							name: 'test' + randomUUID(),
+							name: "window" + index,
 							defaultLeft: index * 60,
 							defaultTop: index * 40,
 							workspacePlatform: {
